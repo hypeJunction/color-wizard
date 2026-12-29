@@ -27,6 +27,13 @@
           </a>
         </div>
         <button
+          class="ui button mini share-button"
+          type="button"
+          @click="copyShareLink"
+        >
+          {{ shareStatus || 'Copy link' }}
+        </button>
+        <button
           class="ui button mini print-button"
           @click="printPalette"
         >
@@ -355,6 +362,16 @@
         </div>
 
         <div
+          v-if="activeTab === 'presets'"
+          class="tab-content"
+        >
+          <PresetList
+            :current-model="model"
+            @use="usePreset"
+          />
+        </div>
+
+        <div
           v-show="activeTab === 'about'"
           class="tab-content about-content"
         >
@@ -414,65 +431,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from 'vue';
-import tinycolor from 'tinycolor2';
-import type { Instance as TinycolorInstance } from 'tinycolor2';
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
 import type { ChartData, ChartOptions } from 'chart.js';
 import SettingsSidebar from './SettingsSidebar.vue';
 import MiniPalette from './MiniPalette.vue';
-
-interface Level {
-  offset: number;
-  lightText: boolean;
-}
-
-interface ColorLevel {
-  offset: number;
-}
-
-interface ColorDefinition {
-  name: string;
-  hue: number;
-  saturationOffset: number;
-  luminanceOffset: number;
-  levels: ColorLevel[];
-}
-
-interface Swatch extends TinycolorInstance {
-  name: string;
-  text: string;
-  contrast: number;
-  baseColor: ColorDefinition;
-}
-
-type FormulaType = 'parabolic' | 'linear' | 'constant' | 'sinusoidal' | 'exponential' | 'power' | 'gaussian' | 'sigmoid' | 'logarithmic' | 'cubic' | 'inverse';
-
-interface FormulaParams {
-  a: number;
-  b: number;
-  c: number;
-  d: number;
-}
-
-interface Model {
-  luminance: number;
-  hue: number;
-  formulaType: FormulaType;
-  formulaParams: FormulaParams;
-  contrast: number;
-  light: string;
-  dark: string;
-  levels: Level[];
-  colors: ColorDefinition[];
-}
-
-interface SwatchJson {
-  rgba: { r: number; g: number; b: number; a: number };
-  hsla: { h: number; s: number; l: number; a: number };
-  hsva: { h: number; s: number; v: number; a: number };
-  text: string;
-  contrast: number;
-}
+import PresetList from './PresetList.vue';
+import {
+  createDefaultModel,
+  calcLuminance as coreCalcLuminance,
+  calcSaturation as coreCalcSaturation,
+  calcContrast,
+  generateSwatches,
+} from '../core/palette';
+import type { ColorDefinition, FormulaParams, FormulaType, Model, Swatch } from '../core/palette';
+import { toCss, toScss, toJson, toCsv, toDesignTokens } from '../core/export';
+import { buildShareUrl, readStateFromHash, decodeState } from '../core/state';
 
 const mainTabs = [
   { id: 'palette', label: 'Palette' },
@@ -481,53 +454,84 @@ const mainTabs = [
   { id: 'json', label: 'JSON' },
   { id: 'csv', label: 'CSV' },
   { id: 'tokens', label: 'Design Tokens' },
+  { id: 'presets', label: 'Presets' },
   { id: 'about', label: 'About' },
 ];
 
 const activeTab = ref('palette');
 
-const offsets = [44, 40, 36, 27, 18, 9, 0, -9, -18, -27];
+const model = reactive<Model>(createDefaultModel());
 
-const createLevels = (): Level[] => offsets.map((offset, index) => ({
-  offset,
-  lightText: index >= 6,
-}));
-
-const defaults: Record<string, number> = {
-  red: 360,
-  pink: 339,
-  grape: 288,
-  violet: 255,
-  indigo: 230,
-  blue: 208,
-  cyan: 188,
-  teal: 162,
-  green: 131,
-  lime: 85,
-  yellow: 39,
-  orange: 24,
-  grey: 0,
+const loadModel = (next: Model): void => {
+  model.luminance = next.luminance;
+  model.hue = next.hue;
+  model.formulaType = next.formulaType;
+  model.formulaParams = { ...next.formulaParams };
+  model.contrast = next.contrast;
+  model.light = next.light;
+  model.dark = next.dark;
+  model.levels = next.levels.map((level) => ({ ...level }));
+  model.colors = next.colors.map((color) => ({
+    ...color,
+    levels: color.levels.map((level) => ({ ...level })),
+  }));
 };
 
-const createColors = (): ColorDefinition[] => Object.keys(defaults).map((name) => ({
-  name,
-  hue: defaults[name],
-  saturationOffset: name === 'grey' ? -100 : 0,
-  luminanceOffset: 0,
-  levels: offsets.map(() => ({ offset: 0 })),
-}));
+// Shareable links: only validated palette parameters are ever applied from the URL.
+const applyHashState = (): void => {
+  const encoded = readStateFromHash(window.location.hash);
+  if (encoded === null) {
+    return;
+  }
+  const result = decodeState(encoded);
+  if (result.ok) {
+    loadModel(result.value);
+    baseline = snapshot();
+  }
+};
 
-const model = reactive<Model>({
-  luminance: 50,
-  hue: 0,
-  formulaType: 'parabolic',
-  formulaParams: { a: 0, b: 0, c: 0.8, d: 0 },
-  contrast: 4.5,
-  light: '#ffffff',
-  dark: '#000000',
-  levels: createLevels(),
-  colors: createColors(),
+// Snapshot of the last loaded palette, used to warn before replacing unsaved edits.
+const snapshot = (): string => JSON.stringify(model);
+let baseline = snapshot();
+
+const usePreset = (next: Model): void => {
+  if (snapshot() !== baseline
+    && !window.confirm('Replace your current palette with this preset? Unsaved changes will be lost.')) {
+    return;
+  }
+  loadModel(next);
+  baseline = snapshot();
+  activeTab.value = 'palette';
+};
+
+const shareStatus = ref('');
+let shareTimer: ReturnType<typeof setTimeout> | undefined;
+
+const copyShareLink = async (): Promise<void> => {
+  const url = buildShareUrl(window.location.href, model);
+  window.history.replaceState(null, '', url);
+  try {
+    await navigator.clipboard.writeText(url);
+    shareStatus.value = 'Link copied';
+  } catch {
+    shareStatus.value = 'Link in address bar';
+  }
+  clearTimeout(shareTimer);
+  shareTimer = setTimeout(() => {
+    shareStatus.value = '';
+  }, 2000);
+};
+
+onMounted(() => {
+  applyHashState();
+  window.addEventListener('hashchange', applyHashState);
 });
+
+onBeforeUnmount(() => {
+  window.removeEventListener('hashchange', applyHashState);
+  clearTimeout(shareTimer);
+});
+
 
 const settingsModel = computed(() => ({
   luminance: model.luminance,
@@ -559,115 +563,14 @@ const updateModel = (newModel: SettingsModel) => {
   model.dark = newModel.dark;
 };
 
-const minmax = (val: number): number => Math.max(Math.min(val, 0.99), 0.01);
+const calcLuminance = (levelIndex: number, color: ColorDefinition | null = null): number => (
+  coreCalcLuminance(model, levelIndex, color)
+);
 
-const calcLuminance = (levelIndex: number, color: ColorDefinition | null = null): number => {
-  const colorOffset = color ? color.levels[levelIndex].offset + color.luminanceOffset : 0;
-  const offset = model.levels[levelIndex].offset + colorOffset;
-  const luminance = model.luminance + offset;
-  return minmax(luminance / 100);
-};
+const calcSaturation = (luminance: number): number => coreCalcSaturation(model, luminance);
 
-const calcSaturation = (luminance: number): number => {
-  const { a, b, c, d } = model.formulaParams;
-  let saturation: number;
+const swatches = computed<Swatch[][]>(() => generateSwatches(model));
 
-  switch (model.formulaType) {
-    case 'parabolic':
-      // S = aL² + bL + c
-      saturation = a * (luminance ** 2) + b * luminance + c;
-      break;
-    case 'linear':
-      // S = aL + b
-      saturation = a * luminance + b;
-      break;
-    case 'constant':
-      // S = c
-      saturation = c;
-      break;
-    case 'sinusoidal':
-      // S = a × sin(bL + c) + d
-      saturation = a * Math.sin(b * luminance + c) + d;
-      break;
-    case 'exponential':
-      // S = a × e^(bL) + c
-      saturation = a * Math.exp(b * luminance) + c;
-      break;
-    case 'power':
-      // S = a × L^b + c
-      saturation = a * (luminance ** b) + c;
-      break;
-    case 'gaussian':
-      // S = a × e^(-(L-b)²/c²) + d - bell curve peaking at L=b
-      saturation = a * Math.exp(-((luminance - b) ** 2) / (c ** 2)) + d;
-      break;
-    case 'sigmoid':
-      // S = a / (1 + e^(-b(L-c))) + d - smooth S-curve
-      saturation = a / (1 + Math.exp(-b * (luminance - c))) + d;
-      break;
-    case 'logarithmic':
-      // S = a × ln(bL + 1) + c - rapid initial change
-      saturation = a * Math.log(b * luminance + 1) + c;
-      break;
-    case 'cubic':
-      // S = aL³ + bL² + cL + d
-      saturation = a * (luminance ** 3) + b * (luminance ** 2) + c * luminance + d;
-      break;
-    case 'inverse':
-      // S = a / (L + b) + c - hyperbolic decay
-      saturation = a / (luminance + b) + c;
-      break;
-    default:
-      saturation = c;
-  }
-
-  return minmax(saturation);
-};
-
-const calcContrast = (foreground: TinycolorInstance, background: TinycolorInstance): number => {
-  const relBrightness = (light: number): number => {
-    const sRgb = light / 255;
-    if (sRgb <= 0.03928) {
-      return sRgb / 12.92;
-    }
-    return ((sRgb + 0.055) / 1.055) ** 2.4;
-  };
-
-  const relLuminance = (rgb: { r: number; g: number; b: number }): number => (
-    0.2126 * relBrightness(rgb.r)
-    + 0.7152 * relBrightness(rgb.g)
-    + 0.0722 * relBrightness(rgb.b)
-  );
-
-  const fRL = relLuminance(foreground.toRgb());
-  const bRL = relLuminance(background.toRgb());
-
-  return Number(((Math.max(fRL, bRL) + 0.05) / (Math.min(fRL, bRL) + 0.05)).toFixed(2));
-};
-
-const swatches = computed<Swatch[][]>(() => {
-  return model.colors.map((color) => (
-    Object.keys(model.levels).map((i) => {
-      const levelIndex = Number(i);
-      const luminance = calcLuminance(levelIndex, color);
-      const saturation = calcSaturation(luminance);
-      const isLightText = model.levels[levelIndex].lightText;
-
-      const swatch = tinycolor({
-        h: color.hue || 0,
-        s: saturation + color.saturationOffset / 100,
-        l: luminance,
-      }) as Swatch;
-
-      swatch.name = `${color.name}-${i}`;
-      swatch.text = isLightText ? model.light : model.dark;
-      swatch.contrast = calcContrast(tinycolor(swatch.text), swatch);
-      swatch.baseColor = color;
-
-      return swatch;
-    })
-  ));
-});
 
 const chartData = computed<ChartData<'scatter'>>(() => ({
   datasets: model.levels.map((_level, index) => {
@@ -766,103 +669,12 @@ const printPalette = (): void => {
 };
 
 // Export format computations
-const css = computed(() => {
-  const vars = swatches.value.reduce<string[]>((result, el) => {
-    const colorVars = el.map((e) => {
-      const hsl = e.toHslString();
-      return `  --${e.name}: ${hsl};`;
-    });
-    result.push(...colorVars);
-    return result;
-  }, []);
+const css = computed(() => toCss(swatches.value));
+const scss = computed(() => toScss(swatches.value));
+const json = computed(() => toJson(swatches.value));
+const csv = computed(() => toCsv(swatches.value));
+const designTokens = computed(() => toDesignTokens(swatches.value));
 
-  return `:root {\n${vars.join('\n')}\n}`;
-});
-
-const scss = computed(() => {
-  const vars = swatches.value.reduce<string[]>((result, el) => {
-    const colorVars = el.map((e) => {
-      const hsl = e.toHslString();
-      return `$color-${e.name}: ${hsl};`;
-    });
-    result.push(...colorVars);
-    return result;
-  }, []);
-
-  return vars.join('\n');
-});
-
-const json = computed(() => {
-  return swatches.value.reduce<Record<string, SwatchJson>>((result, el) => {
-    const data = { ...result };
-    el.forEach((e) => {
-      data[e.name] = {
-        rgba: e.toRgb(),
-        hsla: e.toHsl(),
-        hsva: e.toHsv(),
-        text: e.text,
-        contrast: e.contrast,
-      };
-    });
-    return data;
-  }, {});
-});
-
-interface DesignToken {
-  $value: string;
-  $description?: string;
-}
-
-interface DesignTokenGroup {
-  $type: string;
-  [key: string]: string | { [level: string]: DesignToken };
-}
-
-const csv = computed(() => {
-  const headers = ['name', 'hex', 'r', 'g', 'b', 'h', 's', 'l', 'text', 'contrast'];
-  const rows = swatches.value.flatMap((colorSwatches) =>
-    colorSwatches.map((swatch) => {
-      const rgb = swatch.toRgb();
-      const hsl = swatch.toHsl();
-      return [
-        swatch.name,
-        swatch.toHexString(),
-        rgb.r,
-        rgb.g,
-        rgb.b,
-        Math.round(hsl.h),
-        Math.round(hsl.s * 100),
-        Math.round(hsl.l * 100),
-        swatch.text,
-        swatch.contrast,
-      ].join(',');
-    })
-  );
-  return [headers.join(','), ...rows].join('\n');
-});
-
-const designTokens = computed(() => {
-  const tokens: { color: DesignTokenGroup } = {
-    color: {
-      $type: 'color',
-    },
-  };
-
-  swatches.value.forEach((colorSwatches) => {
-    const colorName = colorSwatches[0].baseColor.name;
-    const colorGroup: { [level: string]: DesignToken } = {};
-
-    colorSwatches.forEach((swatch, levelIndex) => {
-      colorGroup[String(levelIndex)] = {
-        $value: swatch.toHexString(),
-      };
-    });
-
-    tokens.color[colorName] = colorGroup;
-  });
-
-  return tokens;
-});
 
 // Expose for testing
 defineExpose({
@@ -871,6 +683,7 @@ defineExpose({
   calcContrast,
   addColor,
   addLevel,
+  loadModel,
 });
 </script>
 
@@ -1065,8 +878,11 @@ defineExpose({
   text-decoration: underline;
 }
 
-.print-button {
+.share-button {
   margin-left: auto;
+}
+
+.print-button {
   margin-right: 1rem;
 }
 

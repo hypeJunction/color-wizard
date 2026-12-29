@@ -148,6 +148,29 @@ describe('ColorWizard.vue', () => {
     expect(swatch.toHsl()).toEqual(hsl);
   });
 
+  it('loads a shared palette from the URL hash and ignores invalid state', async () => {
+    const { encodeState } = await import('../../src/core/state');
+    const { createDefaultModel } = await import('../../src/core/palette');
+
+    const shared = createDefaultModel();
+    shared.luminance = 33;
+    shared.colors = [shared.colors[0]];
+
+    window.location.hash = `state=${encodeState(shared)}`;
+    const loaded = mount(ColorWizard, { global: { stubs: { ColorChart: true } } });
+    const vm = loaded.vm as unknown as ColorWizardVM;
+    expect(vm.model.luminance).toBe(33);
+    expect(vm.model.colors).toHaveLength(1);
+    loaded.unmount();
+
+    window.location.hash = 'state=not-valid!!';
+    const fallback = mount(ColorWizard, { global: { stubs: { ColorChart: true } } });
+    expect((fallback.vm as unknown as ColorWizardVM).model.luminance).toBe(50);
+    fallback.unmount();
+
+    window.location.hash = '';
+  });
+
   describe('saturation formulas', () => {
     const minmax = (val: number): number => Math.max(Math.min(val, 0.99), 0.01);
 

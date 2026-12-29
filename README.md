@@ -46,6 +46,27 @@ yarn run test:unit
 See [Configuration Reference](https://cli.vuejs.org/config/).
 
 
+## Presets
+
+The **Presets** tab lists the palettes in [`presets/`](presets). Pick one to load it, copy a link to it,
+or submit your current palette as a new preset (see [CONTRIBUTING](CONTRIBUTING.md)).
+
+## For agents
+
+Everything runs locally and deterministically; nothing needs to be sent to a server.
+
+```
+yarn install
+yarn -s cli --list                                   # bundled presets
+yarn -s cli --preset muted --format css              # css | scss | json | csv | tokens | link
+cat my-preset.json | yarn -s cli --format tokens     # a preset or a bare model, from stdin
+```
+
+- Input format: [`public/schema.json`](public/schema.json) (JSON Schema). Out-of-range numbers are clamped; wrong types, unknown formula types and oversized arrays are rejected with a list of errors.
+- `--format link` prints a URL that opens the app on that palette (`#state=<base64url JSON>`). The app validates the state and ignores it if it is invalid.
+- Published files for agents: `/llms.txt`, `/schema.json`, `/presets/index.json` and `/presets/<slug>.json` on the demo site.
+- The pure library is in `src/core/` (`palette.ts`, `export.ts`, `validate.ts`, `state.ts`, `preset.ts`).
+
 ## License
 
 The MIT License

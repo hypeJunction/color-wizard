@@ -1,0 +1,19 @@
+# Color Wizard
+
+> Systematic color palette generator. Given a base luminance, a saturation-vs-luminance formula and a list of hues, it produces a palette of swatches with WCAG contrast ratios and exports CSS, SCSS, JSON, CSV and design tokens.
+
+App: https://hypejunction.github.io/color-wizard/
+Source: https://github.com/hypeJunction/color-wizard
+
+## How an agent can use it
+
+- Run the generator locally (nothing leaves your machine): clone the repo, `yarn install`, then `yarn -s cli --format css < preset.json`. See the README section "For agents".
+- Read a preset: https://hypejunction.github.io/color-wizard/presets/index.json lists presets; each is at https://hypejunction.github.io/color-wizard/presets/<slug>.json.
+- The JSON Schema for presets and palette models is https://hypejunction.github.io/color-wizard/schema.json. Out-of-range numbers are clamped; wrong types and unknown formula types are rejected.
+- Give the user a link to a palette: open the app with `#state=<base64url(JSON of the "model" object)>`. The app validates the state and ignores it if invalid.
+- Propose a new preset: the "Presets" tab has "Submit current palette as preset", which opens a prefilled GitHub page. A human reviews the file and commits it; agents cannot and should not commit on a user's behalf without being asked.
+
+## Notes
+
+- Saturation is derived from luminance by `model.formulaType`; per-color `saturationOffset` and `luminanceOffset`, and per-level `offset`, adjust it. Contrast is computed against `model.light` or `model.dark` text depending on each level's `lightText`.
+- Color names become CSS custom properties (`--<name>-<level>`) and SCSS variables (`$color-<name>-<level>`).

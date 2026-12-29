@@ -12,7 +12,8 @@
     "lint": "oxlint --fix",
     "test:unit": "vitest run",
     "test": "vitest",
-    "deploy": "./.scripts/deploy.sh"
+    "deploy": "./.scripts/deploy.sh",
+    "cli": "vite-node scripts/cli.ts --"
   },
   "dependencies": {
     "chart.js": "^4.4.7",

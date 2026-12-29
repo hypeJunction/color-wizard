@@ -1,0 +1,52 @@
+name: Validate presets
+
+# Preset pull requests come from untrusted forks. This workflow:
+#  - uses `pull_request` (never `pull_request_target`), a read-only token and no secrets;
+#  - runs the validator and build tooling from the BASE branch, and takes only the
+#    presets/*.json data files from the pull request;
+#  - refuses pull requests that mix presets with other files (those go through ci.yml).
+on:
+  pull_request:
+    paths:
+      - 'presets/**'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out base branch (trusted code)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+
+      - name: Fetch pull request head (data only)
+        run: git fetch --no-tags origin "refs/pull/${{ github.event.number }}/head:pr-head"
+
+      - name: Only preset files may change
+        run: |
+          changed="$(git diff --name-only "${{ github.event.pull_request.base.sha }}" pr-head)"
+          echo "$changed"
+          other="$(echo "$changed" | grep -Ev '^presets/[a-z0-9]+(-[a-z0-9]+)*\.json$' || true)"
+          if [ -n "$other" ]; then
+            echo "::error::This workflow only accepts changes to presets/<slug>.json. Other files changed:"
+            echo "$other"
+            exit 1
+          fi
+
+      - name: Take presets from the pull request
+        run: |
+          git rm -rq --ignore-unmatch presets
+          git checkout pr-head -- presets
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --frozen-lockfile --ignore-scripts
+
+      # The build validates every preset with the base branch's validator and fails on any error.
+      - run: yarn build

@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "name": "Vivid",
+  "description": "High, constant saturation for bold, energetic palettes.",
+  "model": {
+    "luminance": 50,
+    "hue": 0,
+    "formulaType": "constant",
+    "formulaParams": {"a":0,"b":0,"c":0.9,"d":0},
+    "contrast": 4.5,
+    "light": "#ffffff",
+    "dark": "#000000",
+    "levels": [
+      {"offset":44,"lightText":false},
+      {"offset":40,"lightText":false},
+      {"offset":36,"lightText":false},
+      {"offset":27,"lightText":false},
+      {"offset":18,"lightText":false},
+      {"offset":9,"lightText":false},
+      {"offset":0,"lightText":true},
+      {"offset":-9,"lightText":true},
+      {"offset":-18,"lightText":true},
+      {"offset":-27,"lightText":true}
+    ],
+    "colors": [
+      {"name":"red","hue":360,"saturationOffset":0,"luminanceOffset":0,"levels":[{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0}]},
+      {"name":"pink","hue":339,"saturationOffset":0,"luminanceOffset":0,"levels":[{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0}]},
+      {"name":"grape","hue":288,"saturationOffset":0,"luminanceOffset":0,"levels":[{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0}]},
+      {"name":"violet","hue":255,"saturationOffset":0,"luminanceOffset":0,"levels":[{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0}]},
+      {"name":"indigo","hue":230,"saturationOffset":0,"luminanceOffset":0,"levels":[{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0}]},
+      {"name":"blue","hue":208,"saturationOffset":0,"luminanceOffset":0,"levels":[{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0}]},
+      {"name":"cyan","hue":188,"saturationOffset":0,"luminanceOffset":0,"levels":[{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0}]},
+      {"name":"teal","hue":162,"saturationOffset":0,"luminanceOffset":0,"levels":[{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0}]},
+      {"name":"green","hue":131,"saturationOffset":0,"luminanceOffset":0,"levels":[{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0}]},
+      {"name":"lime","hue":85,"saturationOffset":0,"luminanceOffset":0,"levels":[{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0}]},
+      {"name":"yellow","hue":39,"saturationOffset":0,"luminanceOffset":0,"levels":[{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0}]},
+      {"name":"orange","hue":24,"saturationOffset":0,"luminanceOffset":0,"levels":[{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0}]},
+      {"name":"grey","hue":0,"saturationOffset":-100,"luminanceOffset":0,"levels":[{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0},{"offset":0}]}
+    ]
+  }
+}

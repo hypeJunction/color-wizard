@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hypejunction.github.io/color-wizard/schema.json",
+  "title": "Color Wizard preset",
+  "description": "A palette preset. Numbers outside the stated ranges are clamped by the validator; wrong types, unknown formula types and oversized arrays are rejected.",
+  "type": "object",
+  "required": ["schemaVersion", "name", "model"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "description": { "type": "string", "maxLength": 280 },
+    "author": {
+      "type": "string",
+      "description": "GitHub username",
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$"
+    },
+    "model": { "$ref": "#/$defs/model" }
+  },
+  "$defs": {
+    "hexColor": { "type": "string", "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$" },
+    "model": {
+      "type": "object",
+      "required": ["luminance", "hue", "formulaType", "formulaParams", "contrast", "light", "dark", "levels", "colors"],
+      "properties": {
+        "luminance": { "type": "number", "minimum": 0, "maximum": 100, "description": "Base luminance, in percent" },
+        "hue": { "type": "number", "minimum": 0, "maximum": 360 },
+        "formulaType": {
+          "enum": ["parabolic", "linear", "constant", "sinusoidal", "exponential", "power", "gaussian", "sigmoid", "logarithmic", "cubic", "inverse"],
+          "description": "Saturation as a function of luminance L (0-1). parabolic: aL^2+bL+c; linear: aL+b; constant: c; sinusoidal: a*sin(bL+c)+d; exponential: a*e^(bL)+c; power: a*L^b+c; gaussian: a*e^(-(L-b)^2/c^2)+d; sigmoid: a/(1+e^(-b(L-c)))+d; logarithmic: a*ln(bL+1)+c; cubic: aL^3+bL^2+cL+d; inverse: a/(L+b)+c. Result is clamped to 0.01-0.99."
+        },
+        "formulaParams": {
+          "type": "object",
+          "required": ["a", "b", "c", "d"],
+          "properties": {
+            "a": { "type": "number", "minimum": -100, "maximum": 100 },
+            "b": { "type": "number", "minimum": -100, "maximum": 100 },
+            "c": { "type": "number", "minimum": -100, "maximum": 100 },
+            "d": { "type": "number", "minimum": -100, "maximum": 100 }
+          }
+        },
+        "contrast": { "type": "number", "minimum": 1, "maximum": 21, "description": "Minimum WCAG contrast ratio swatches should reach against their text color" },
+        "light": { "$ref": "#/$defs/hexColor", "description": "Text color used on dark swatches" },
+        "dark": { "$ref": "#/$defs/hexColor", "description": "Text color used on light swatches" },
+        "levels": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "required": ["offset", "lightText"],
+            "properties": {
+              "offset": { "type": "number", "minimum": -100, "maximum": 100, "description": "Luminance offset from base luminance" },
+              "lightText": { "type": "boolean" }
+            }
+          }
+        },
+        "colors": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "required": ["name", "hue", "saturationOffset", "luminanceOffset"],
+            "properties": {
+              "name": { "type": "string", "description": "Lowercased and reduced to [a-z0-9_-]; becomes the CSS/SCSS variable name" },
+              "hue": { "type": "number", "minimum": 0, "maximum": 360 },
+              "saturationOffset": { "type": "number", "minimum": -100, "maximum": 100 },
+              "luminanceOffset": { "type": "number", "minimum": -100, "maximum": 100 },
+              "levels": {
+                "type": "array",
+                "description": "Per-level luminance offsets; padded with 0 or truncated to match model.levels",
+                "items": {
+                  "type": "object",
+                  "properties": { "offset": { "type": "number", "minimum": -100, "maximum": 100 } }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
