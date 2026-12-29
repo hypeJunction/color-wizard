@@ -47,8 +47,10 @@ const presetsPlugin = (): Plugin => ({
   name: 'color-wizard-presets',
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
-      const path = (req.url ?? '').split('?')[0];
-      if (!path.startsWith('/presets/')) {
+      const [path, query] = (req.url ?? '').split('?');
+      // Requests with a query (e.g. "?import") are Vite module imports of the bundled
+      // presets and must be handled by Vite's own JSON transform.
+      if (query !== undefined || !path.startsWith('/presets/')) {
         next();
         return;
       }
